@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ashen Banner — a turn-based tactics tale</title>
+<meta name="description" content="Ashen Banner: command five heroes across three grid battles — terrain, combat forecasts, counters, skills and a cinder warlord.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg viewBox='0 0 32 32'%3E%3Crect x='5' y='2' width='3' height='28' fill='%238a6d3b'/%3E%3Cpath d='M8 3 L28 9 L8 16 Z' fill='%23b23a26'/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: Georgia, "Times New Roman", serif;
+    background: radial-gradient(1200px 700px at 30% -10%, #3a2f22 0%, #211a12 55%, #14100b 100%);
+    color: #f0e4c8;
+    display: flex; flex-direction: column; align-items: center;
+    min-height: 100vh; padding: 10px 12px;
+    user-select: none; -webkit-user-select: none;
+  }
+  header {
+    width: 1128px; max-width: 100%;
+    display: flex; align-items: center; gap: 14px; padding: 2px 4px 8px;
+  }
+  .banner-mark {
+    width: 34px; height: 40px; flex: none; position: relative;
+  }
+  .banner-mark::before {
+    content: ""; position: absolute; left: 4px; top: 0; width: 3px; height: 40px;
+    background: #8a6d3b; border-radius: 2px;
+  }
+  .banner-mark::after {
+    content: ""; position: absolute; left: 7px; top: 2px;
+    border-style: solid; border-width: 9px 0 9px 22px;
+    border-color: transparent transparent transparent #b23a26;
+    filter: drop-shadow(0 2px 2px rgba(0,0,0,.5));
+  }
+  h1 { font-size: 27px; letter-spacing: 2px; color: #f4e3b2; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+  h1 .sub { font-size: 13px; letter-spacing: 1px; color: #c9b98d; font-style: italic; margin-left: 8px; }
+  #turn-badge {
+    margin-left: auto; background: rgba(244,227,178,.1); border: 1px solid #8a6d3b;
+    color: #f4e3b2; border-radius: 999px; padding: 5px 14px; font-size: 14px; white-space: nowrap;
+  }
+  main { display: flex; gap: 14px; width: 1128px; max-width: 100%; align-items: flex-start; }
+  #board-wrap {
+    position: relative; flex: none; border-radius: 10px; padding: 6px;
+    background: linear-gradient(160deg, #4a3a26, #2c2114);
+    box-shadow: 0 14px 40px rgba(0,0,0,.55), inset 0 1px 0 rgba(244,227,178,.25);
+  }
+  canvas#board { display: block; border-radius: 6px; cursor: pointer; background: #7d9a54; }
+  aside {
+    flex: 1; min-width: 300px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .panel {
+    background: linear-gradient(165deg, rgba(58,45,29,.95), rgba(38,29,18,.95));
+    border: 1px solid #6e5732; border-radius: 10px; padding: 11px 13px;
+    box-shadow: 0 8px 22px rgba(0,0,0,.4);
+  }
+  .obj-title { font-size: 16px; color: #f4e3b2; font-weight: bold; }
+  .obj-text { font-size: 13.5px; color: #e6d5ae; margin-top: 2px; font-style: italic; }
+  .obj-meta { font-size: 13px; color: #c9b98d; margin-top: 6px; }
+  .obj-meta b { color: #fff3d6; }
+  .unit-head { display: flex; gap: 10px; align-items: center; }
+  .unit-dot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #f4e3b2; flex: none;
+    box-shadow: inset 0 -6px 10px rgba(0,0,0,.35); }
+  .unit-name { font-size: 17px; font-weight: bold; color: #fff3d6; }
+  .unit-cls { font-size: 12.5px; color: #c9b98d; font-weight: normal; }
+  .unit-weapon { font-size: 12.5px; color: #c9b98d; font-style: italic; }
+  .hpbar { position: relative; height: 16px; background: #241b10; border: 1px solid #6e5732;
+    border-radius: 8px; margin: 8px 0 7px; overflow: hidden; }
+  .hpfill { height: 100%; background: linear-gradient(180deg, #9be15d, #5da33a); transition: width .3s; }
+  .hpfill.mid { background: linear-gradient(180deg, #f2c14e, #c9962a); }
+  .hpfill.low { background: linear-gradient(180deg, #ff7a5e, #c23a26); }
+  .hpbar span { position: absolute; inset: 0; text-align: center; font-size: 11.5px; line-height: 16px;
+    color: #fff; text-shadow: 0 1px 2px #000; font-weight: bold; }
+  .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 10px; font-size: 13px; color: #c9b98d; }
+  .stat-grid b { color: #fff3d6; float: right; }
+  .expbar { height: 6px; background: #241b10; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  .expbar div { height: 100%; background: #ffd94e; transition: width .3s; }
+  .exp-label { font-size: 11px; color: #c9b98d; margin-top: 2px; }
+  .skill-line { font-size: 13px; margin-top: 7px; color: #e6d5ae; }
+  .skill-line .ready { color: #8dff9a; font-size: 12px; }
+  .skill-line .cd { color: #f2c14e; font-size: 12px; }
+  .dim { color: #a8936c; }
+  .terrain-line { font-size: 13px; margin-top: 8px; padding-top: 7px; border-top: 1px dashed #6e5732; color: #e6d5ae; }
+  #forecast { border-color: #b23a26; background: linear-gradient(165deg, rgba(74,36,24,.96), rgba(44,24,16,.96)); }
+  .fc-title { font-weight: bold; color: #ffb35e; margin-bottom: 6px; font-size: 15px; }
+  .fc-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; padding: 2.5px 0; color: #f0e4c8; }
+  .fc-row b { color: #ffd94e; }
+  #hint { font-size: 13px; color: #f4e3b2; font-style: italic; min-height: 18px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  button {
+    font-family: inherit; font-size: 14.5px; cursor: pointer; color: #fff3d6;
+    background: linear-gradient(180deg, #6e5732, #4a3a20);
+    border: 1px solid #a8874f; border-radius: 8px; padding: 8px 14px;
+    box-shadow: 0 3px 8px rgba(0,0,0,.4); transition: transform .08s, filter .12s;
+    white-space: nowrap;
+  }
+  button:hover:not(:disabled) { filter: brightness(1.18); transform: translateY(-1px); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .42; cursor: default; }
+  #btn-attack { background: linear-gradient(180deg, #a83c26, #73250f); border-color: #e07a5e; }
+  #btn-skill { background: linear-gradient(180deg, #5c3a8a, #3a2260); border-color: #b28ae0; }
+  #btn-confirm { background: linear-gradient(180deg, #4e8a3a, #2f5c22); border-color: #8fd67a; font-weight: bold; }
+  #btn-endturn { background: linear-gradient(180deg, #2c5a7a, #1a3a52); border-color: #6aa8d6; font-weight: bold; flex: 1; }
+  .sys-row { display: flex; gap: 8px; }
+  .sys-row button { font-size: 13px; padding: 6px 11px; }
+  #log { font-size: 12.5px; line-height: 1.45; color: #d9c9a3; min-height: 96px; }
+  .log-line:first-child { color: #fff3d6; }
+  footer { width: 1128px; max-width: 100%; font-size: 12px; color: #8a764f; padding: 8px 4px 0;
+    display: flex; justify-content: space-between; }
+  .overlay {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(12,9,5,.62); backdrop-filter: blur(2px); z-index: 10; padding: 18px;
+  }
+  .card {
+    width: 560px; max-width: 94vw; max-height: 92vh; overflow: auto; text-align: center;
+    background: linear-gradient(170deg, #3d2f1c, #241b10);
+    border: 2px solid #a8874f; border-radius: 16px; padding: 30px 36px;
+    box-shadow: 0 24px 70px rgba(0,0,0,.7);
+  }
+  .card h2 { font-size: 38px; letter-spacing: 3px; color: #f4e3b2; text-shadow: 0 3px 10px rgba(0,0,0,.6); }
+  .card h3 { font-size: 15px; letter-spacing: 4px; color: #e07a5e; margin: 4px 0 14px; font-weight: normal; }
+  .card p { font-size: 15px; line-height: 1.55; color: #e6d5ae; margin: 9px 0; }
+  .card .stars { font-size: 40px; color: #ffd94e; letter-spacing: 8px; text-shadow: 0 3px 12px rgba(255,190,40,.35); }
+  .big-btn { font-size: 18px; padding: 12px 30px; margin: 8px 4px 4px; font-weight: bold;
+    background: linear-gradient(180deg, #a83c26, #73250f); border-color: #e07a5e; }
+  .ghost-btn { font-size: 15px; padding: 10px 22px; margin: 8px 4px 4px; }
+  #chapter-list { display: flex; flex-direction: column; gap: 8px; margin: 16px 0 6px; }
+  .chapter-btn { text-align: left; font-size: 15px; padding: 10px 16px; }
+  #title-tip { font-size: 13px; font-style: italic; color: #c9b98d; margin-top: 14px; }
+  .help-grid { text-align: left; font-size: 14px; line-height: 1.6; color: #e6d5ae; margin: 12px 0; }
+  .help-grid b { color: #f4e3b2; }
+  kbd { background: #171208; border: 1px solid #6e5732; border-bottom-width: 3px; border-radius: 5px;
+    padding: 0 6px; font-family: inherit; font-size: 12.5px; color: #fff3d6; }
+  .roster { display: flex; justify-content: center; gap: 14px; margin: 14px 0 2px; flex-wrap: wrap; }
+  .roster span { font-size: 12.5px; color: #c9b98d; }
+  .roster i { display: inline-block; width: 13px; height: 13px; border-radius: 50%;
+    border: 2px solid #f4e3b2; vertical-align: -2px; margin-right: 5px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="banner-mark" aria-hidden="true"></div>
+  <h1>ASHEN BANNER <span class="sub">a turn-based tactics tale in three chapters</span></h1>
+  <div id="turn-badge">Ashen Banner</div>
+</header>
+
+<main>
+  <div id="board-wrap">
+    <canvas id="board" width="768" height="576" aria-label="Battle board"></canvas>
+  </div>
+  <aside>
+    <section class="panel" id="objective"></section>
+    <section class="panel" id="inspect"></section>
+    <section class="panel" id="forecast" style="display:none"></section>
+    <section class="panel">
+      <div id="hint">Click a hero to command them.</div>
+      <div class="actions" style="margin-top:9px">
+        <button id="btn-attack" style="display:none">⚔ Attack</button>
+        <button id="btn-skill" style="display:none">✦ Skill</button>
+        <button id="btn-wait" style="display:none">Wait</button>
+        <button id="btn-confirm" style="display:none">✔ Confirm strike</button>
+        <button id="btn-cancel" style="display:none">Cancel</button>
+        <button id="btn-endturn">End turn ⏭</button>
+      </div>
+      <div class="sys-row" style="margin-top:9px">
+        <button id="btn-pause">⏸ Pause</button>
+        <button id="btn-help">? How to play</button>
+        <button id="btn-mute">🔊 Sound on</button>
+      </div>
+    </section>
+    <section class="panel" id="log" aria-live="polite"></section>
+  </aside>
+</main>
+
+<footer>
+  <span>Mouse / touch: select, move, strike &nbsp;·&nbsp; <kbd>WASD</kbd> cursor &nbsp;<kbd>Enter</kbd> confirm &nbsp;<kbd>Tab</kbd> next hero &nbsp;<kbd>E</kbd> end turn &nbsp;<kbd>Esc</kbd> pause &nbsp;<kbd>M</kbd> mute</span>
+  <span>Terrain, forecasts &amp; counters decide every battle.</span>
+</footer>
+
+<div class="overlay" id="overlay-title">
+  <div class="card">
+    <h2>ASHEN BANNER</h2>
+    <h3>· THORNWARD TACTICS ·</h3>
+    <p>Raiders burned the ford at dawn. Five heroes, one scorched banner, and three
+       battles between the ashes and the Cinder Warlord. Move on the grid, read the
+       forecast, use the ground — and bring everyone home.</p>
+    <div class="roster">
+      <span><i style="background:#7fb2e5"></i>Rowan · Knight</span>
+      <span><i style="background:#9fd67f"></i>Wren · Archer</span>
+      <span><i style="background:#f2c14e"></i>Cass · Cavalier</span>
+      <span><i style="background:#c99df0"></i>Mira · Mage</span>
+      <span><i style="background:#f5e6c8"></i>Sella · Cleric</span>
+    </div>
+    <button class="big-btn" id="btn-start">⚔ Begin Chapter 1</button>
+    <button class="ghost-btn" id="btn-how">How to play</button>
+    <div id="chapter-list"></div>
+    <div id="title-tip"></div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay-help">
+  <div class="card">
+    <h2 style="font-size:28px">How to play</h2>
+    <div class="help-grid">
+      <p><b>Your phase:</b> click a hero — blue tiles are where they can move
+         (forests and highlands cost 2). Click a tile to move, then choose
+         <b>Attack</b>, <b>Skill</b> or <b>Wait</b>. Clicking a red-fringed foe
+         shows the <b>combat forecast</b>: damage, hit %, crit % and the counter.
+         Confirm only when the numbers favour you.</p>
+      <p><b>Counters &amp; speed:</b> a defender in range strikes back. A unit
+         4+ SPD faster strikes twice. Archers hit at exactly range 2 and dodge
+         sword counters entirely.</p>
+      <p><b>Terrain:</b> forest +2 DEF/+15 dodge · highland +2 ATK · fort +3 DEF
+         and heals 4 HP · village heals 3 HP · rivers and walls block movement.</p>
+      <p><b>Skills</b> recharge over turns: Shield Wall, Piercing Shot, Banner
+         Charge, Ember Nova (splash) and Mend (heal). Heroes gain EXP, level up,
+         and keep their growth between chapters.</p>
+      <p><b>Keys:</b> <kbd>WASD</kbd>/<kbd>←↑↓→</kbd> cursor · <kbd>Enter</kbd> confirm ·
+         <kbd>Tab</kbd> next hero · <kbd>E</kbd> end turn · <kbd>Esc</kbd> cancel/pause · <kbd>M</kbd> mute.</p>
+    </div>
+    <button class="big-btn" id="btn-help-close">To battle</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay-pause">
+  <div class="card">
+    <h2 style="font-size:30px">⏸ Paused</h2>
+    <p>The banner hangs still. The raiders wait.</p>
+    <button class="big-btn" id="btn-resume">Resume</button><br>
+    <button class="ghost-btn" id="btn-restart">Restart chapter</button>
+    <button class="ghost-btn" id="btn-quit">Abandon to title</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay-result">
+  <div class="card">
+    <h2 id="result-title" style="font-size:32px">Chapter Clear</h2>
+    <div id="result-body"></div>
+    <button class="big-btn" id="btn-next">March on →</button><br>
+    <button class="ghost-btn" id="btn-retry">Replay chapter</button>
+    <button class="ghost-btn" id="btn-title2">Title screen</button>
+  </div>
+</div>
+
+<script src="src/data.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/render.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
